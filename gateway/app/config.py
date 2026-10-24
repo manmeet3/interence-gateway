@@ -34,6 +34,14 @@ class Settings(BaseSettings):
     semantic_cache_threshold: float = 0.92
     semantic_cache_model_name: str = "all-MiniLM-L6-v2"
 
+    # Auth & rate limiting (Phase 4)
+    # JSON map of API key -> user_id, e.g. API_KEYS='{"sk-abc": "alice"}'.
+    # Empty disables auth and falls back to the request body's user_id.
+    api_keys: dict[str, str] = {}
+    enable_rate_limit: bool = True
+    rate_limit_requests_per_minute: int = 60
+    daily_token_quota: int = 100_000
+
     log_level: str = "INFO"
     otlp_endpoint: str | None = None
     service_name: str = "inference-gateway"

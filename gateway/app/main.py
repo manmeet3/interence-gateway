@@ -6,7 +6,8 @@ import structlog
 from fastapi import FastAPI, Request
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 
-from app.api.routes import chat, health
+from app.api.middleware.rate_limit import DailyTokenQuota, SlidingWindowRateLimiter
+from app.api.routes import admin, chat, health
 from app.cache import (
     CacheManager,
     ExactCache,
@@ -83,6 +84,9 @@ async def lifespan(app: FastAPI):
     if settings.openai_api_key:
         providers["openai"] = OpenAIProvider(settings.openai_api_key, settings.openai_base_url)
 
+    app.state.providers = providers
+    app.state.router = _build_router(settings, providers)
+
     # Cache setup (Phase 3)
     exact_cache = None
     semantic_cache = None
@@ -106,6 +110,19 @@ async def lifespan(app: FastAPI):
     )
     logger.info("cache_ready", enabled=settings.enable_cache)
 
+    # Auth & rate limiting (Phase 4)
+    app.state.api_keys = settings.api_keys
+    if not settings.api_keys:
+        logger.warning("auth_disabled", reason="API_KEYS not set; trusting request body user_id")
+    app.state.rate_limiter = None
+    app.state.token_quota = None
+    if settings.enable_rate_limit:
+        app.state.rate_limiter = SlidingWindowRateLimiter(
+            app.state.redis, limit=settings.rate_limit_requests_per_minute
+        )
+        app.state.token_quota = DailyTokenQuota(app.state.redis, limit=settings.daily_token_quota)
+    logger.info("rate_limit_ready", enabled=settings.enable_rate_limit)
+
     yield
 
     for provider in app.state.providers.values():
@@ -128,3 +145,4 @@ async def request_context_middleware(request: Request, call_next):
 
 app.include_router(health.router)
 app.include_router(chat.router)
+app.include_router(admin.router)

@@ -4,6 +4,8 @@ import structlog
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
+from app.api.middleware.auth import authenticate
+from app.api.middleware.rate_limit import charge_tokens, enforce_rate_limit, enforce_token_quota
 from app.providers.base import Message
 from app.routing.strategies import AllProvidersFailedError
 
@@ -33,7 +35,12 @@ class ChatResponse(BaseModel):
 
 @router.post("/v1/chat", response_model=ChatResponse)
 async def chat(body: ChatRequest, request: Request):
-    structlog.contextvars.bind_contextvars(user_id=body.user_id, requested_model=body.model)
+    # Authenticated identity wins over the body; the body is only trusted when auth is off.
+    user_id = await authenticate(request) or body.user_id
+    structlog.contextvars.bind_contextvars(user_id=user_id, requested_model=body.model)
+
+    # Rate limit runs before the cache so cache hits still count as requests.
+    await enforce_rate_limit(request, user_id)
 
     start = time.monotonic()
     messages = [Message(role=m.role, content=m.content) for m in body.messages]
@@ -68,6 +75,9 @@ async def chat(body: ChatRequest, request: Request):
                 tokens_out=resp.tokens_out,
             )
 
+    # Cache hits cost no upstream tokens, so the token quota only gates a real call.
+    await enforce_token_quota(request, user_id)
+
     # 2. Router & Fallback Chain
     try:
         result = await request.app.state.router.route(messages, requested_model=body.model)
@@ -90,6 +100,8 @@ async def chat(body: ChatRequest, request: Request):
     latency_ms = round((time.monotonic() - start) * 1000, 2)
     resp = result.response
     fell_back = len(result.providers_attempted) > 1
+
+    await charge_tokens(request, user_id, resp.tokens_in + resp.tokens_out)
 
     # 3. Populate Cache
     if cache_manager:
