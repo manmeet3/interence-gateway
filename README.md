@@ -26,6 +26,13 @@ Built with **FastAPI**, **Redis**, and **Sentence-Transformers**, the gateway pr
                           +---------------+---------------+
                                           |
                                           v
+                          +-------------------------------+
+                          |  API Key Auth & Rate Limiter  |
+                          |  - Sliding Window (Redis)     |
+                          |  - Daily Token Quota          |
+                          +---------------+---------------+
+                                          |
+                                          v
                       +---------------------------------------+
                       |       Dual-Layer Caching Engine       |
                       |   1. Exact Cache (SHA-256 in Redis)   |
@@ -79,6 +86,10 @@ Built with **FastAPI**, **Redis**, and **Sentence-Transformers**, the gateway pr
 * **Automated Fallback & Resilience**:
   * Provider outages or timeouts trigger automatic fallthrough to next candidate in chain.
   * Missing cloud API keys gracefully degrade to available local providers.
+* **Auth, Rate Limiting & Quotas**:
+  * Bearer API keys (`API_KEYS`) identify callers; the key's user overrides any `user_id` in the body.
+  * Per-user Redis sliding-window request limit and daily token quota, with `429` + `Retry-After`.
+  * Fails open if Redis is unavailable.
 * **Production Observability**:
   * Structured JSON logs via `structlog` with `trace_id`, `tokens_in`, `tokens_out`, `latency_ms`, `cache_hit`, and `fallback_reason`.
   * OpenTelemetry tracing integration.
@@ -153,6 +164,18 @@ curl -s -X POST http://localhost:8000/v1/chat \
     "user_id": "user-123"
   }'
 ```
+
+### 4. Authentication, Limits & Usage
+Set `API_KEYS` (JSON map of key → user_id) to require a Bearer key; leave it unset for open local dev.
+```bash
+curl -s -X POST http://localhost:8000/v1/chat \
+  -H "Content-Type: application/json" -H "Authorization: Bearer sk-local-dev" \
+  -d '{"messages": [{"role": "user", "content": "Hello!"}], "user_id": "ignored"}'
+
+# Your own request-window and daily token usage
+curl -s http://localhost:8000/admin/usage -H "Authorization: Bearer sk-local-dev"
+```
+Over the limit you get `429` with a `Retry-After` header. See [gateway/README.md](gateway/README.md) for the limit settings.
 
 ---
 

@@ -132,7 +132,7 @@ async def lifespan(app: FastAPI):
     logger.info("shutdown_complete")
 
 
-app = FastAPI(title="LLM Inference Gateway", version="0.2.0", lifespan=lifespan)
+app = FastAPI(title="LLM Inference Gateway", version="0.4.0", lifespan=lifespan)
 
 
 @app.middleware("http")

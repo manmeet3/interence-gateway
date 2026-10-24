@@ -47,14 +47,14 @@ This system is built infrastructure-first: cost-aware, highly available, debugga
 15. **Cache Metrics & Orchestration**: Cache manager checking exact cache first, then semantic cache; record cache hit status and latency savings in logs and metrics.
 16. **Admin Invalidation**: Invalidation routes to purge cache keys by pattern, user, or model.
 
-### Phase 4 — Rate Limiting and Quotas `[NEXT UP]`
+### Phase 4 — Rate Limiting and Quotas `[COMPLETED & VERIFIED]`
 
-17. Redis-backed sliding window rate limiter per `user_id` (requests/minute and tokens/day).
-18. Multi-tier token budget enforcement (`free`, `pro`, `internal`).
+17. Redis-backed sliding window rate limiter per user (requests/minute) plus a daily token quota (resets 00:00 UTC). Identity comes from a Bearer API key (`API_KEYS`); the limiter and quota fail open if Redis is down.
+18. ~~Multi-tier token budget enforcement (`free`, `pro`, `internal`).~~ Deferred: one global limit and quota apply to every user. Per-tier limits need per-key config (Phase 7).
 19. Standardized HTTP 429 response with `Retry-After` header when limits are exceeded.
-20. Admin usage inspection route: `GET /admin/usage/{user_id}` for real-time quota tracking.
+20. Usage inspection route: `GET /admin/usage` returns the caller's own request-window and token usage (not `/{user_id}`; avoids needing an admin role).
 
-### Phase 5 — Streaming `[PLANNED]`
+### Phase 5 — Streaming `[NEXT UP]`
 21. Server-Sent Events (SSE) streaming endpoint: `POST /v1/chat/stream`.
 22. Clean cancellation and upstream connection termination upon client disconnect.
 23. Stream-compatible logging: capture full reconstructed text, aggregate token counts, and total duration on stream completion.

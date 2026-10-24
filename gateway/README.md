@@ -15,7 +15,8 @@ gateway/
 ├── app/
 │   ├── main.py                 # FastAPI application, lifespan, middleware
 │   ├── config.py               # Pydantic settings & environment configuration
-│   ├── api/                    # Route handlers (/v1/chat, /health, /ready)
+│   ├── api/                    # Route handlers (/v1/chat, /health, /ready, /admin/usage)
+│   │   └── middleware/         # API key auth + rate limiter / daily token quota
 │   ├── cache/                  # Exact & Semantic caching subsystem
 │   ├── routing/                # Complexity classifier, CostStrategy, FallbackChain
 │   ├── providers/              # LLMProvider implementations (Ollama, Anthropic, OpenAI)
@@ -50,6 +51,10 @@ All settings are managed via Pydantic Settings (`app/config.py`) and sourced str
 | `SEMANTIC_CACHE_TTL_SECONDS` | int | `86400` | TTL in seconds for semantic vector cache entries |
 | `SEMANTIC_CACHE_THRESHOLD` | float | `0.92` | Minimum cosine similarity for semantic cache hit |
 | `SEMANTIC_CACHE_MODEL_NAME` | string | `all-MiniLM-L6-v2` | Sentence-transformers model for dense embeddings |
+| `API_KEYS` | JSON object | `{}` | Map of API key → user_id, e.g. `{"sk-abc": "alice"}`. Empty disables auth (body `user_id` is trusted) |
+| `ENABLE_RATE_LIMIT` | bool | `True` | Enable the request rate limiter and daily token quota |
+| `RATE_LIMIT_REQUESTS_PER_MINUTE` | int | `60` | Sliding-window request limit per user |
+| `DAILY_TOKEN_QUOTA` | int | `100000` | Tokens per user per UTC day (`tokens_in + tokens_out`) |
 | `LOG_LEVEL` | string | `INFO` | Logging level (`DEBUG`, `INFO`, `WARNING`, `ERROR`) |
 | `SERVICE_NAME` | string | `inference-gateway` | Service identifier for OpenTelemetry tracing |
 

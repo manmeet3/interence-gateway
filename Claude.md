@@ -9,8 +9,8 @@ This is infrastructure-first: the goal is a system that is reliable, cost-aware,
 - **Phase 1 (Foundation)**: Complete & Verified (FastAPI, Ollama provider, health endpoints, structlog JSON logging, Docker Compose dev stack).
 - **Phase 2 (Routing & Fallback)**: Complete & Verified (Anthropic + OpenAI httpx providers, complexity classifier, cost strategy, fallback chain, graceful degradation).
 - **Phase 3 (Caching)**: Complete & Verified (Redis exact cache + Sentence-Transformers semantic cache with cosine similarity & exception shielding).
-- **Phase 4 (Rate Limiting & Quotas)**: Next Up.
-- **Phase 5 (Streaming)**: Planned.
+- **Phase 4 (Rate Limiting & Quotas)**: Complete & Verified (Bearer API key auth via `API_KEYS`, Redis sliding-window request limiter, daily token quota, fail-open on Redis errors, `GET /admin/usage`).
+- **Phase 5 (Streaming)**: Next Up.
 - **Phase 6 (Observability & Metrics)**: Planned.
 - **Phase 7 (EKS Deploy & Infrastructure)**: Planned.
 
@@ -67,7 +67,7 @@ gateway/
 │   │   │   ├── chat.py          # POST /v1/chat — main inference endpoint
 │   │   │   ├── stream.py        # POST /v1/chat/stream — SSE streaming (Phase 5)
 │   │   │   ├── health.py        # GET /health, GET /ready
-│   │   │   └── admin.py         # GET /admin/usage, /admin/costs (Phase 4)
+│   │   │   └── admin.py         # GET /admin/usage (Phase 4); /admin/costs (Phase 7, needs Postgres logs)
 │   │   └── middleware/
 │   │       ├── auth.py          # API key validation & user extraction (Phase 4)
 │   │       ├── rate_limit.py    # Sliding window rate limiter via Redis (Phase 4)

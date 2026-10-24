@@ -21,6 +21,7 @@ gateway/tests/
 ├── README.md               # Test documentation & execution guide
 └── unit/
     ├── test_cache.py       # Exact & semantic caching tests (6 tests)
+    ├── test_rate_limit.py  # Auth, sliding-window limiter, token quota & /admin/usage (14 tests)
     └── test_routing.py     # Classifier, strategy, fallback & router tests (12 tests)
 ```
 
@@ -34,7 +35,10 @@ cd gateway
 pytest
 ```
 
+All 32 tests (18 cache/routing + 14 auth/rate-limit) pass. To avoid installing anything on the host, run them in the app container: `docker compose exec app sh -c "pip install -q pytest pytest-asyncio && python -m pytest tests -q"`.
+
 ### Option 2: Standalone Async Test Runner
+Covers only the 18 cache and routing tests; the rate-limit tests need pytest.
 ```bash
 python3 -c '
 import sys; sys.path.insert(0, "gateway")

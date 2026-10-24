@@ -90,7 +90,7 @@ The LLM Inference Gateway is an enterprise-grade API gateway and proxy layer sit
   * `POST /v1/chat/stream`: (Phase 5) SSE streaming endpoint.
   * `GET /health`: Liveness probe (returns `{"status": "ok"}`).
   * `GET /ready`: Readiness probe (verifies active Redis connectivity; returns 503 if unreachable).
-  * `GET /admin/usage/{user_id}`: (Phase 4) User token quota and usage statistics.
+  * `GET /admin/usage`: The authenticated caller's own request-window and daily token usage (requires `API_KEYS`; 403 otherwise).
 
 ### 2.2 Provider Abstraction Layer (`app/providers/`)
 * **`LLMProvider` Interface (`base.py`)**: Abstract base class enforcing `complete()`, `stream()`, and `close()` methods.
@@ -143,7 +143,14 @@ The LLM Inference Gateway is an enterprise-grade API gateway and proxy layer sit
   * Writes successful non-cached responses to both exact and semantic stores.
   * Gracefully catches Redis errors: if Redis is unavailable, cache lookup is skipped and the request proceeds to routing.
 
-### 2.5 Storage & Async Processing (`app/db/`, `app/workers/` — Phases 4 & 7)
+### 2.4b Auth, Rate Limiting & Quotas (`app/api/middleware/` — Phase 4)
+* **Auth (`auth.py`)**: `Authorization: Bearer <key>` is matched in constant time against `API_KEYS` (JSON map of key → user_id). The resolved identity overrides the request body's `user_id`. With `API_KEYS` unset, auth is disabled and the body `user_id` is trusted (a startup warning is logged).
+* **Rate limiter (`rate_limit.py`)**: per-user sliding window (default 60 requests/minute) as a Redis sorted set (`ratelimit:{user}`), updated in one `MULTI/EXEC` pipeline. Over-limit requests are removed again so they don't extend their own lockout. Returns 429 with `Retry-After`.
+* **Token quota (`rate_limit.py`)**: per-user daily budget (default 100000 tokens) in `quota:tokens:{user}:{YYYYMMDD}`, resetting at 00:00 UTC. Checked before a provider call and charged with actual `tokens_in + tokens_out` afterward, so one in-flight request can overshoot.
+* **Ordering in `/v1/chat`**: authenticate → rate limit → cache lookup → (on miss) quota check → route → charge tokens → cache write. Cache hits therefore count as requests but cost no quota.
+* **Degradation**: any Redis error in the limiter or quota is logged and the request proceeds (fail open).
+
+### 2.5 Storage & Async Processing (`app/db/`, `app/workers/` — Phase 7)
 * **PostgreSQL (RDS)**:
   * Persistent storage for request audits, cost ledger, token consumption per user, and latency metrics.
   * Async access via SQLAlchemy + `asyncpg` with connection pooling (`pool_size=10`, `max_overflow=20`, `pool_pre_ping=True`).
